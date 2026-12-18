@@ -386,13 +386,14 @@ async function selesai(){
       const r = await fetch(CONFIG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:ctl.signal,body:payload});
       clearTimeout(t);
       const d = await r.json();
-      if(d && d.ok && d.voucher) hasil.voucher = d.voucher;
-      else console.error("Server menolak data:", d);
+      if(d && d.ok && d.voucher){ hasil.voucher = d.voucher; hasil.status = "OK: data tersimpan di Sheet"; }
+      else { console.error("Server menolak data:", d); hasil.status = "GAGAL: server menolak data -> " + JSON.stringify(d); }
     }catch(e){
       console.error("Gagal simpan, kirim ulang:", e);
+      hasil.status = "GAGAL KIRIM: " + e + " (sudah dicoba kirim ulang, cek tab Hasil)";
       try{ fetch(CONFIG.API_URL,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:payload}); }catch(_){}
     }
-  } else { console.warn("API_URL kosong: hasil tidak disimpan"); }
+  } else { console.warn("API_URL kosong: hasil tidak disimpan"); hasil.status = "GAGAL: API_URL di index.html masih kosong"; }
   const sisa = Math.max(0,1500-(Date.now()-mulai));
   setTimeout(()=>{ tampil(); sending=false; }, sisa);
 }
@@ -426,6 +427,10 @@ function tampil(){
     requestAnimationFrame(()=>requestAnimationFrame(()=>{d.querySelector("i").style.width=p+"%"}));
   });
 
+  if(/[?&]debug/.test(location.search)){
+    let dbg=$("dbg"); if(!dbg){dbg=document.createElement("div"); dbg.id="dbg"; dbg.style.cssText="margin:14px 0;padding:10px 12px;border-radius:10px;background:#fff;border:1.5px solid #e5383b;font-size:12.5px;word-break:break-all"; $("s-res").insertBefore(dbg,$("s-res").firstChild);}
+    dbg.textContent = "Status simpan: " + (hasil.status||"tidak diketahui") + " | API: " + (CONFIG.API_URL||"(kosong)");
+  }
   $("vNilai").textContent = rupiah(NILAI);
   $("vKode").textContent = hasil.voucher;
   show("s-res");
