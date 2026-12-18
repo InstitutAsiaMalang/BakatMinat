@@ -377,18 +377,22 @@ async function selesai(){
   hasil = hitung();
   hasil.voucher = kodeVoucher();
   const mulai = Date.now();
-  // simpan ke Sheet (maks tunggu 5 detik)
+  // simpan ke Sheet (maks tunggu 8 detik, lalu kirim ulang tanpa menunggu balasan)
   if(CONFIG.API_URL){
+    const payload = JSON.stringify({action:"simpan",nama:user.nama,sekolah:user.sekolah,wa:user.wa,kode:hasil.kode,
+      skor:hasil.pct,rekom:hasil.rank.slice(0,3).map(x=>x.k),voucher:hasil.voucher});
     try{
-      const ctl = new AbortController(); const t=setTimeout(()=>ctl.abort(),5000);
-      const r = await fetch(CONFIG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:ctl.signal,
-        body:JSON.stringify({action:"simpan",nama:user.nama,sekolah:user.sekolah,wa:user.wa,kode:hasil.kode,
-          skor:hasil.pct,rekom:hasil.rank.slice(0,3).map(x=>x.k),voucher:hasil.voucher})});
+      const ctl = new AbortController(); const t=setTimeout(()=>ctl.abort(),8000);
+      const r = await fetch(CONFIG.API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:ctl.signal,body:payload});
       clearTimeout(t);
       const d = await r.json();
-      if(d && d.voucher) hasil.voucher = d.voucher;
-    }catch(e){ console.warn("Gagal simpan", e); }
-  }
+      if(d && d.ok && d.voucher) hasil.voucher = d.voucher;
+      else console.error("Server menolak data:", d);
+    }catch(e){
+      console.error("Gagal simpan, kirim ulang:", e);
+      try{ fetch(CONFIG.API_URL,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain;charset=utf-8"},body:payload}); }catch(_){}
+    }
+  } else { console.warn("API_URL kosong: hasil tidak disimpan"); }
   const sisa = Math.max(0,1500-(Date.now()-mulai));
   setTimeout(()=>{ tampil(); sending=false; }, sisa);
 }
